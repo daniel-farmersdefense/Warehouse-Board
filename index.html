@@ -62,7 +62,7 @@ body{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;background:
 .card-coral{border-top:3px solid #a8553a}
 .card-orange{border-top:3px solid var(--orange)}
 
-/* ── RECYCLE REMINDER ── */
+/* ── RECYCLE REMINDER (always on) ── */
 .recycle{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-radius:var(--radius-lg);padding:14px 18px}
 .recycle .rc-ic{font-size:32px;line-height:1}
 .recycle .rc-tx{flex:1;min-width:200px}
@@ -77,6 +77,11 @@ body{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;background:
 .rc-done{background:#d7ecdf;border-left:6px solid #1f6b45}
 .rc-done .rc-t1{color:#14492d}
 .rc-done .rc-t2{color:#1f6b45}
+.recycle.rc-calm{background:rgba(255,255,255,0.9);border:1px solid rgba(0,0,0,0.1);border-left:6px solid #1f6b45;padding:11px 18px}
+.rc-calm .rc-ic{font-size:28px}
+.rc-calm .rc-t1{font-size:15px;color:#1c1c1a}
+.rc-calm .rc-t2{color:#6b6b67}
+.rc-pill{font-size:13px;font-weight:700;padding:6px 14px;border-radius:20px;background:#d7ecdf;color:#14492d;white-space:nowrap}
 .rc-btn{font-size:13px;font-weight:700;padding:10px 18px;border-radius:var(--radius-md);border:none;cursor:pointer;background:#f0c75e;color:#3a2a06;text-transform:uppercase;letter-spacing:0.04em;font-family:inherit}
 .rc-btn:hover{opacity:0.9}
 .rc-undo{font-size:12px;color:#1f6b45;background:none;border:none;cursor:pointer;text-decoration:underline;font-family:inherit}
@@ -294,7 +299,7 @@ body{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;background:
 <div class="container">
 <div class="grid">
 
-  <!-- RECYCLE REMINDER (only shows the day before and on recycle day) -->
+  <!-- RECYCLE REMINDER (always on the board) -->
   <div class="full" id="recycleBanner"></div>
 
   <div class="card card-orange">
@@ -585,18 +590,27 @@ function setSyncing(){document.getElementById('syncDot').className='sync-dot';do
 // If the hauler ever moves a pickup, change this one date to the new recycle Wednesday.
 const RECYCLE_ANCHOR='2026-12-02';
 function dayNum(s){const p=s.split('-').map(Number);return Math.round(Date.UTC(p[0],p[1]-1,p[2])/86400000);}
+function fmtDay(n,opts){return new Date(n*86400000).toLocaleDateString('en-US',Object.assign({timeZone:'UTC'},opts));}
 function recycleTodayHtml(){
   return `<div class="recycle rc-today"><div class="rc-ic">♻️</div><div class="rc-tx"><div class="rc-t1">Recycle cans go out TODAY</div><div class="rc-t2">Every other Wednesday · Roll the cans out before pickup</div></div><button class="rc-btn" onclick="markRecycleDone()">✓ Cans are out</button></div>`;
 }
 async function loadRecycle(){
   const el=document.getElementById('recycleBanner');
   if(!el)return;
-  const mod=(((dayNum(todayStr)-dayNum(RECYCLE_ANCHOR))%14)+14)%14;
+  const today=dayNum(todayStr);
+  const mod=(((today-dayNum(RECYCLE_ANCHOR))%14)+14)%14;
   if(mod===13){
     el.innerHTML=`<div class="recycle rc-head"><div class="rc-ic">♻️</div><div class="rc-tx"><div class="rc-t1">Heads up: recycle day is tomorrow</div><div class="rc-t2">Cans go out Wednesday (every other week)</div></div></div>`;
     return;
   }
-  if(mod!==0){el.innerHTML='';return;}
+  if(mod!==0){
+    const daysTo=14-mod;
+    const next=today+daysTo;
+    const nextLong=fmtDay(next,{weekday:'long',month:'long',day:'numeric'});
+    const afterShort=fmtDay(next+14,{month:'short',day:'numeric'});
+    el.innerHTML=`<div class="recycle rc-calm"><div class="rc-ic">♻️</div><div class="rc-tx"><div class="rc-t1">Next recycle day: ${nextLong}</div><div class="rc-t2">Every other Wednesday · After that: ${afterShort}</div></div><div class="rc-pill">in ${daysTo} day${daysTo===1?'':'s'}</div></div>`;
+    return;
+  }
   try{
     const{data}=await sb.from('recycle_log').select('*').eq('date',todayStr).maybeSingle();
     if(data){
@@ -1151,7 +1165,7 @@ async function init(){
   await Promise.all([loadRecycle(),loadWeather(),loadIncident(),loadExercise(),loadSafety(),loadPriority(),loadWorkload(),loadAnns(),loadBdays(),loadKudos(),loadTimeoff(),loadSugg(),loadTeam(),loadPerf(),loadWeeklyChart(),loadHistory(),loadCleanup()]);
   setSynced();
   setInterval(loadWeather,10*60*1000);
-  // If the board stays open overnight, refresh when the date changes so the banner shows up on time
+  // If the board stays open overnight, refresh when the date changes so the reminder stays correct
   setInterval(function(){if(getPacificDateStr()!==todayStr)location.reload();},5*60*1000);
 }
 init();
